@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Task Manager</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✓</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="dashboard-page">
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Demo-mode banner -->
+  <div id="demo-banner" class="demo-banner" style="display:none">
+    🚀 Демо-режим — данные хранятся локально в браузере.
+    <a href="index.html">Войдите</a>, чтобы подключить реальный бэкенд.
+  </div>
+
+  <div class="app-layout">
+
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <span class="header-brand-mark">✓</span>
+        <span class="header-title">Task Manager</span>
+      </div>
+      <div class="header-right">
+        <span class="user-chip" id="username-badge" aria-label="Текущий пользователь"></span>
+        <button class="btn btn-logout" id="logout-btn">Выход</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+
+      <!-- Stats row -->
+      <section class="stats-row" aria-label="Статистика">
+        <div class="stat-card">
+          <span class="stat-num" id="stat-total">0</span>
+          <span class="stat-lbl">Всего</span>
+        </div>
+        <div class="stat-card stat-new">
+          <span class="stat-num" id="stat-new">0</span>
+          <span class="stat-lbl">Новых</span>
+        </div>
+        <div class="stat-card stat-progress">
+          <span class="stat-num" id="stat-in-progress">0</span>
+          <span class="stat-lbl">В процессе</span>
+        </div>
+        <div class="stat-card stat-done">
+          <span class="stat-num" id="stat-done">0</span>
+          <span class="stat-lbl">Завершено</span>
+        </div>
+      </section>
+
+      <!-- Control panel -->
+      <section class="control-panel" aria-label="Фильтры и создание задач">
+        <div class="filters">
+          <select id="filter-status" class="filter-select" aria-label="Фильтр по статусу">
+            <option value="">Все статусы</option>
+            <option value="new">🆕 Новые</option>
+            <option value="in_progress">⏳ В процессе</option>
+            <option value="done">✅ Завершённые</option>
+          </select>
+          <select id="filter-priority" class="filter-select" aria-label="Фильтр по приоритету">
+            <option value="">Все приоритеты</option>
+            <option value="high">🔴 Высокий</option>
+            <option value="medium">🟡 Средний</option>
+            <option value="low">🟢 Низкий</option>
+          </select>
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="search-input" class="search-input"
+                   placeholder="Поиск задач…" aria-label="Поиск задач">
+          </div>
+        </div>
+        <button id="create-task-btn" class="btn btn-primary" title="Новая задача (клавиша N)">
+          + Новая задача
+        </button>
+      </section>
+
+      <!-- Tasks -->
+      <section class="tasks-section">
+        <div id="loading-state" class="loading-state" style="display:none">
+          <div class="spinner" aria-hidden="true"></div>
+          <span>Загрузка задач…</span>
+        </div>
+
+        <div id="empty-state" class="empty-state" style="display:none">
+          <div class="empty-icon" aria-hidden="true">📋</div>
+          <p class="empty-title">Задач пока нет</p>
+          <p class="empty-sub">Создай первую задачу, чтобы начать</p>
+          <button class="btn btn-primary"
+                  onclick="document.getElementById('create-task-btn').click()">
+            + Новая задача
+          </button>
+        </div>
+
+        <div class="table-wrap" id="table-wrap" style="display:none">
+          <table class="tasks-table" id="tasks-table">
+            <thead>
+              <tr>
+                <th class="col-id">#</th>
+                <th class="col-title">Название</th>
+                <th class="col-desc">Описание</th>
+                <th class="col-status">Статус</th>
+                <th class="col-priority">Приоритет</th>
+                <th class="col-date">Создано</th>
+                <th class="col-actions">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="tasks-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Task create / edit modal -->
+  <div id="task-modal" class="modal" role="dialog" aria-modal="true"
+       aria-labelledby="modal-title" style="display:none">
+    <div class="modal-overlay"></div>
+    <div class="modal-box">
+      <button class="modal-close" aria-label="Закрыть модальное окно">&times;</button>
+      <h2 class="modal-heading" id="modal-title">Новая задача</h2>
+      <form id="task-form" novalidate>
+        <input type="hidden" id="task-id">
+        <div class="form-group">
+          <label for="task-title">Название <span class="required" aria-hidden="true">*</span></label>
+          <input type="text" id="task-title" placeholder="Что нужно сделать?"
+                 required maxlength="200">
+        </div>
+        <div class="form-group">
+          <label for="task-description">Описание</label>
+          <textarea id="task-description" rows="3"
+                    placeholder="Детали задачи…" maxlength="1000"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="task-priority">Приоритет</label>
+            <select id="task-priority">
+              <option value="low">🟢 Низкий</option>
+              <option value="medium" selected>🟡 Средний</option>
+              <option value="high">🔴 Высокий</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="task-status">Статус</label>
+            <select id="task-status">
+              <option value="new">🆕 Новая</option>
+              <option value="in_progress">⏳ В процессе</option>
+              <option value="done">✅ Завершено</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-buttons">
+          <button type="submit" class="btn btn-primary" id="task-save-btn">Сохранить</button>
+          <button type="button" class="btn btn-secondary" id="modal-cancel">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm delete modal -->
+  <div id="confirm-modal" class="modal" role="alertdialog" aria-modal="true"
+       aria-labelledby="confirm-msg" style="display:none">
+    <div class="modal-overlay"></div>
+    <div class="modal-box modal-box--sm">
+      <div class="confirm-icon" aria-hidden="true">🗑️</div>
+      <h3 class="confirm-title" id="confirm-msg">Удалить задачу?</h3>
+      <p class="confirm-sub">Это действие нельзя отменить.</p>
+      <div class="modal-buttons">
+        <button class="btn btn-danger" id="confirm-yes">Удалить</button>
+        <button class="btn btn-secondary" id="confirm-no">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
