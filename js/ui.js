@@ -1,6 +1,5 @@
 /* ─── UI helpers ─────────────────────────────────────────────────── */
 
-/* Escape HTML — prevents XSS when inserting user content via innerHTML */
 function esc(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -24,7 +23,7 @@ function toast(msg, type = 'info') {
   const closeBtn = document.createElement('button');
   closeBtn.className = 'toast-close';
   closeBtn.textContent = '×';
-  closeBtn.setAttribute('aria-label', 'Закрыть уведомление');
+  closeBtn.setAttribute('aria-label', 'Закрыть');
 
   el.appendChild(text);
   el.appendChild(closeBtn);
@@ -54,14 +53,14 @@ function setLoading(btn, on) {
 
 /* ── Priority / status maps ─────────────────────────────────────── */
 const PRIORITY = {
-  high:   { label: 'Высокий',  cls: 'priority-high',    icon: '🔴' },
-  medium: { label: 'Средний',  cls: 'priority-medium',  icon: '🟡' },
-  low:    { label: 'Низкий',   cls: 'priority-low',     icon: '🟢' },
+  high:   { label: 'High',   cls: 'priority-high'   },
+  medium: { label: 'Medium', cls: 'priority-medium' },
+  low:    { label: 'Low',    cls: 'priority-low'    },
 };
 
 function priorityBadge(p) {
-  const d = PRIORITY[p] || { label: p, cls: '', icon: '' };
-  return `<span class="priority-tag ${d.cls}">${d.icon} ${d.label}</span>`;
+  const d = PRIORITY[p] || { label: p, cls: '' };
+  return `<span class="priority-tag ${d.cls}">${d.label}</span>`;
 }
 
 function formatDate(iso) {
@@ -73,8 +72,8 @@ function formatDate(iso) {
 
 /* ── Render tasks table ─────────────────────────────────────────── */
 function renderTasks(tasks) {
-  const tbody    = document.getElementById('tasks-body');
-  const empty    = document.getElementById('empty-state');
+  const tbody     = document.getElementById('tasks-body');
+  const empty     = document.getElementById('empty-state');
   const tableWrap = document.getElementById('table-wrap');
   if (!tbody) return;
 
@@ -86,23 +85,29 @@ function renderTasks(tasks) {
   if (empty)     empty.style.display = 'none';
   if (tableWrap) tableWrap.style.display = 'block';
 
+  const STATUS_LABELS = {
+    new:         'Новая',
+    in_progress: 'В процессе',
+    done:        'Завершено',
+  };
+
   tbody.innerHTML = tasks.map(t => `
     <tr class="task-row">
-      <td class="col-id" data-label="#">#${t.id}</td>
+      <td class="col-id"   data-label="#">#${t.id}</td>
       <td class="col-title" data-label="Название"><strong>${esc(t.title)}</strong></td>
       <td class="col-desc text-muted" data-label="Описание">${esc(t.description || '—')}</td>
       <td class="col-status" data-label="Статус">
-        <select class="status-select" data-id="${t.id}" aria-label="Изменить статус">
-          <option value="new"         ${t.status === 'new'         ? 'selected' : ''}>🆕 Новая</option>
-          <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>⏳ В процессе</option>
-          <option value="done"        ${t.status === 'done'        ? 'selected' : ''}>✅ Завершено</option>
+        <select class="status-select" data-id="${t.id}" aria-label="Статус">
+          <option value="new"         ${t.status === 'new'         ? 'selected' : ''}>Новая</option>
+          <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>В процессе</option>
+          <option value="done"        ${t.status === 'done'        ? 'selected' : ''}>Завершено</option>
         </select>
       </td>
       <td class="col-priority" data-label="Приоритет">${priorityBadge(t.priority)}</td>
       <td class="col-date" data-label="Создано">${formatDate(t.created_at)}</td>
       <td class="col-actions" data-label="Действия">
-        <button class="btn-action btn-edit"   data-id="${t.id}" title="Редактировать">✏️</button>
-        <button class="btn-action btn-delete" data-id="${t.id}" title="Удалить">🗑️</button>
+        <button class="btn-action btn-edit"   data-id="${t.id}" title="Редактировать">Edit</button>
+        <button class="btn-action btn-delete" data-id="${t.id}" title="Удалить">Del</button>
       </td>
     </tr>
   `).join('');
@@ -125,12 +130,12 @@ function openModal(task = null) {
   document.getElementById('task-id').value = '';
 
   if (task) {
-    document.getElementById('modal-title').textContent = 'Редактировать задачу';
-    document.getElementById('task-id').value            = task.id;
-    document.getElementById('task-title').value         = task.title;
-    document.getElementById('task-description').value   = task.description || '';
-    document.getElementById('task-priority').value      = task.priority;
-    document.getElementById('task-status').value        = task.status;
+    document.getElementById('modal-title').textContent       = 'Редактировать задачу';
+    document.getElementById('task-id').value                 = task.id;
+    document.getElementById('task-title').value              = task.title;
+    document.getElementById('task-description').value        = task.description || '';
+    document.getElementById('task-priority').value           = task.priority;
+    document.getElementById('task-status').value             = task.status;
   } else {
     document.getElementById('modal-title').textContent = 'Новая задача';
   }
@@ -155,16 +160,12 @@ function confirmDialog(message) {
     let yesBtn = document.getElementById('confirm-yes');
     let noBtn  = document.getElementById('confirm-no');
 
-    /* Clone to remove old event listeners */
     const freshYes = yesBtn.cloneNode(true);
     const freshNo  = noBtn.cloneNode(true);
     yesBtn.replaceWith(freshYes);
     noBtn.replaceWith(freshNo);
 
-    const close = result => {
-      modal.style.display = 'none';
-      resolve(result);
-    };
+    const close = result => { modal.style.display = 'none'; resolve(result); };
     freshYes.addEventListener('click', () => close(true),  { once: true });
     freshNo.addEventListener('click',  () => close(false), { once: true });
     modal.querySelector('.modal-overlay')
